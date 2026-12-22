@@ -2,10 +2,6 @@ The Clear BSD License
 
 Copyright (c) 2026 josematheus10 and contributors
 
-This license applies to the original tooling in this repository. Patches and
-files derived from OpenWrt, mt76 or other upstream projects keep their
-upstream terms; see NOTICE.md and LICENSES/.
-
 Redistribution and use in source and binary forms, with or without
 modification, are permitted (subject to the limitations in the disclaimer
 below) provided that the following conditions are met:
