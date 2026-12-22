@@ -1,0 +1,22 @@
+# Never add device data, binaries or local build products.
+work/
+private/
+artifacts/
+*.bin
+*.ko
+*.o
+*.trx
+*.img
+*.cpio
+*.squashfs
+*.tgz
+*.tar.gz
+*.pem
+*.key
+__pycache__/
+authorized_keys
+shadow
+*host_key*
+*private*
+*factory*
+*.pyc

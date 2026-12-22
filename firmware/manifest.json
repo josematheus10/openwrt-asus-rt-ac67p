@@ -1,0 +1,12 @@
+{
+  "vendor_image_sha256": "4386306e96c5310eb0ff3a5e5d055b8481ede9552113b34768359aa7cb55074c",
+  "vendor_version": "ASUS RT-AC67P 3.0.0.4.382_41683",
+  "artifacts": {
+    "mt7629_wmac_boot_mcu.bin": {"module": "wifi_emi_loader.ko", "offset": 11000, "size": 72096, "sha256": "13dac2c1badc925b83c85fdf6a96fc2d165b63583cc8e004ce06a6b697cc118b"},
+    "mt7629_wmac_boot_wifi.bin": {"module": "wifi_emi_loader.ko", "offset": 83096, "size": 169224, "sha256": "d2146dd0636f97d4d0f032899bd5df1edda6f7beb189a0302f460e028ddc83e7"},
+    "mt7629_wmac_dlm.bin": {"module": "mt_wifi.ko", "offset": 3581180, "size": 120276, "sha256": "1297353bb019934467d376b61b67315aa4a33c4b7f76b4c04b800f7f0007b33d"},
+    "mt7629_wmac_ilm.bin": {"module": "mt_wifi.ko", "offset": 3166908, "size": 414272, "sha256": "473ed145880fbd8924f163b01dd1d78d6a273418c24d20f0777829b903741168"},
+    "mt7629_wmac_ram.bin": {"module": "mt_wifi.ko", "offset": 3140840, "size": 25808, "sha256": "107227638414d12b6eacdd1f5208da9f794edc206317f7ecb0afa88fd4f4a229"},
+    "mt7629_wmac_rom_patch.bin": {"module": "mt_wifi.ko", "offset": 3139000, "size": 1838, "sha256": "cfbcf5a1d4f318bc782cb93ddac40341369b0683ec61ca774a69ad12139eab82"}
+  }
+}

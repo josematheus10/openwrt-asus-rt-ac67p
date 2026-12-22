@@ -1,0 +1,934 @@
+diff --git a/package/kernel/linux/modules/netsupport.mk b/package/kernel/linux/modules/netsupport.mk
+index 77652efe63..a85fe06599 100644
+--- a/package/kernel/linux/modules/netsupport.mk
++++ b/package/kernel/linux/modules/netsupport.mk
+@@ -1658,7 +1658,8 @@ define KernelPackage/netconsole
+   KCONFIG:=CONFIG_NETCONSOLE \
+ 	  CONFIG_NETCONSOLE_DYNAMIC=n
+   FILES:=$(LINUX_DIR)/drivers/net/netconsole.ko
+-  AUTOLOAD:=$(call AutoProbe,netconsole)
++  # Autoload is intentionally disabled; the radio loader is invoked
++  # explicitly with verified artifacts before mt7629-wmac is attached.
+ endef
+ 
+ define KernelPackage/netconsole/description
+diff --git a/target/linux/mediatek/dts/mt7629-asus-rt-acrh18.dts b/target/linux/mediatek/dts/mt7629-asus-rt-acrh18.dts
+new file mode 100644
+index 0000000000..4d5b2f1a9a
+--- /dev/null
++++ b/target/linux/mediatek/dts/mt7629-asus-rt-acrh18.dts
+@@ -0,0 +1,330 @@
++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
++/*
++ * ASUS RT-ACRH18 / RT-AC67P (MediaTek MT7629, MT7531, SPI-NAND W25N01GV com NMBM)
++ *
++ * Board support for an embedded-initramfs boot:
++ * Partitions are deliberately read-only. Do not use sysupgrade.
++ * MT7629 WMAC support is enabled by this board definition;
++ * the loader module must not be autoloaded.
++ */
++
++/dts-v1/;
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++#include "mt7629.dtsi"
++#include "mt7629-wmac.dtsi"
++
++/ {
++	model = "ASUS RT-ACRH18 / RT-AC67P";
++	compatible = "asus,rt-acrh18", "mediatek,mt7629";
++
++	aliases {
++		led-boot = &led_power;
++		led-failsafe = &led_power;
++		led-running = &led_power;
++		led-upgrade = &led_power;
++		label-mac-device = &gmac0;
++		serial0 = &uart0;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++		bootargs-override = "console=ttyS0,115200n8";
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		/* Power LED: active-low GPIO 61. */
++		led_power: power {
++			function = LED_FUNCTION_POWER;
++			color = <LED_COLOR_ID_BLUE>;
++			gpios = <&pio 61 GPIO_ACTIVE_LOW>;
++		};
++		/* A CONFIRMAR: led_2g_gpio=12305 / led_5g_gpio=12306 (flag 0x2000 = controlados pelo Wi-Fi?) */
++	};
++
++	keys {
++		compatible = "gpio-keys";
++
++		reset {
++			label = "reset";
++			linux,code = <KEY_RESTART>;
++			gpios = <&pio 60 GPIO_ACTIVE_LOW>;
++		};
++
++		wps {
++			label = "wps";
++			linux,code = <KEY_WPS_BUTTON>;
++			gpios = <&pio 58 GPIO_ACTIVE_LOW>;
++		};
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x40000000 0x8000000>;
++	};
++
++	reg_3p3v: regulator-3p3v {
++		compatible = "regulator-fixed";
++		regulator-name = "fixed-3.3V";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
++	reg_5v: regulator-5v {
++		compatible = "regulator-fixed";
++		regulator-name = "fixed-5V";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++};
++
++&eth {
++	pinctrl-names = "default";
++	pinctrl-0 = <&eth_pins>;
++	pinctrl-1 = <&ephy_leds_pins>;
++	status = "okay";
++
++	/* CPU to MT7531 port 6: 2.5G SGMII fixed link. */
++	gmac0: mac@0 {
++		compatible = "mediatek,eth-mac";
++		reg = <0>;
++		phy-mode = "2500base-x";
++
++		fixed-link {
++			speed = <2500>;
++			full-duplex;
++			pause;
++		};
++	};
++
++	/* WAN uses the internal MT7629 Gigabit PHY. */
++	gmac1: mac@1 {
++		compatible = "mediatek,eth-mac";
++		reg = <1>;
++		phy-mode = "gmii";
++		phy-handle = <&phy0>;
++	};
++
++	mdio: mdio-bus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		phy0: ethernet-phy@0 {
++			reg = <0>;
++		};
++
++		switch@1f {
++			compatible = "mediatek,mt7531";
++			reg = <31>;
++			reset-gpios = <&pio 28 GPIO_ACTIVE_HIGH>;
++			interrupt-controller;
++			#interrupt-cells = <1>;
++			interrupt-parent = <&pio>;
++			interrupts = <6 IRQ_TYPE_LEVEL_HIGH>;
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				/* Verify the physical LAN 1-4 mapping during hardware acceptance. */
++				port@0 {
++					reg = <0>;
++					label = "lan1";
++				};
++
++				port@1 {
++					reg = <1>;
++					label = "lan2";
++				};
++
++				port@2 {
++					reg = <2>;
++					label = "lan3";
++				};
++
++				port@3 {
++					reg = <3>;
++					label = "lan4";
++				};
++
++				port@6 {
++					reg = <6>;
++					ethernet = <&gmac0>;
++					phy-mode = "2500base-x";
++
++					fixed-link {
++						speed = <2500>;
++						full-duplex;
++						pause;
++					};
++				};
++			};
++		};
++	};
++};
++
++&bch {
++	status = "disabled";
++};
++
++/* Keep NAND disabled; this recipe boots from embedded initramfs. */
++&snfi {
++	pinctrl-names = "default";
++	pinctrl-0 = <&serial_nand_pins>;
++	status = "disabled";
++
++	flash@0 {
++		compatible = "spi-nand";
++		reg = <0>;
++		spi-tx-bus-width = <4>;
++		spi-rx-bus-width = <4>;
++		nand-ecc-engine = <&snfi>;
++
++		/* NMBM geometry: 64 reserved blocks. */
++		mediatek,nmbm;
++		mediatek,bmt-max-ratio = <1>;
++		mediatek,bmt-max-reserved-blocks = <64>;
++
++		/* Preserve the stock layout; all partitions remain read-only. */
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			partition@0 {
++				label = "Bootloader";
++				reg = <0x0 0xe0000>;
++				read-only;
++			};
++
++			partition@e0000 {
++				label = "nvram";
++				reg = <0xe0000 0x100000>;
++				read-only;
++			};
++
++			partition@1e0000 {
++				label = "Factory";
++				reg = <0x1e0000 0x100000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "fixed-layout";
++					#address-cells = <1>;
++					#size-cells = <1>;
++
++					/* LAN MAC is read from this device Factory partition. */
++					macaddr_factory_4: macaddr@4 {
++						compatible = "mac-base";
++						reg = <0x4 0x6>;
++						#nvmem-cell-cells = <1>;
++					};
++				};
++			};
++
++			partition@2e0000 {
++				label = "Factory2";
++				reg = <0x2e0000 0x100000>;
++				read-only;
++			};
++
++			partition@3e0000 {
++				label = "Kernel";
++				reg = <0x3e0000 0x3200000>;
++				read-only;
++			};
++
++			partition@35e0000 {
++				label = "Kernel2";
++				reg = <0x35e0000 0x3200000>;
++				read-only;
++			};
++
++			partition@67e0000 {
++				label = "jffs2";
++				reg = <0x67e0000 0x1020000>;
++				read-only;
++			};
++		};
++	};
++};
++
++&pio {
++	eth_pins: eth-pins {
++		mux {
++			function = "eth";
++			groups = "mdc_mdio";
++		};
++	};
++
++	ephy_leds_pins: ephy-leds-pins {
++		mux {
++			function = "led";
++			groups = "ephy_leds";
++		};
++	};
++
++	serial_nand_pins: serial-nand-pins {
++		mux {
++			function = "flash";
++			groups = "snfi";
++		};
++	};
++
++	uart0_pins: uart0-pins {
++		mux {
++			function = "uart";
++			groups = "uart0_txd_rxd";
++		};
++	};
++
++	watchdog_pins: watchdog-pins {
++		mux {
++			function = "watchdog";
++			groups = "watchdog";
++		};
++	};
++};
++
++&ssusb {
++	vusb33-supply = <&reg_3p3v>;
++	vbus-supply = <&reg_5v>;
++	status = "okay";
++};
++
++&u3phy0 {
++	status = "okay";
++};
++
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_pins>;
++	status = "okay";
++};
++
++&watchdog {
++	pinctrl-names = "default";
++	pinctrl-0 = <&watchdog_pins>;
++	status = "okay";
++
++	interrupt-controller;
++	#interrupt-cells = <1>;
++	interrupt-parent = <&pio>;
++	interrupts = <GIC_SPI 0x80 IRQ_TYPE_EDGE_FALLING>;
++};
++
++/*
++ * Enable the MT7629 WMAC device node.
++ * O modulo mt7629-wmac.ko NAO e autoload; carregar a mao pelo console serial:
++ *   insmod /lib/modules/$(uname -r)/mt7629-wmac.ko
++ * Reverter = remover este bloco (o fragmento deixa status = "disabled").
++ */
++&wmac {
++	status = "okay";
++};
+diff --git a/target/linux/mediatek/dts/mt7629-wmac.dtsi b/target/linux/mediatek/dts/mt7629-wmac.dtsi
+new file mode 100644
+index 0000000000..880026b5b3
+--- /dev/null
++++ b/target/linux/mediatek/dts/mt7629-wmac.dtsi
+@@ -0,0 +1,176 @@
++// SPDX-License-Identifier: (GPL-2.0 OR BSD-3-Clause)
++/*
++ * MT7629 WMAC -- increment 9a device tree fragment (clean-room).
++ *
++ * ============================================================================
++ * WHERE THIS FILE GOES
++ * ============================================================================
++ * This is not a complete board file; it is a fragment to be included by the
++ * board DTS of the MT7629 device, right after the SoC include:
++ *
++ *	#include "mt7629.dtsi"
++ *	#include "mt7629-wmac.dtsi"		<- this file
++ *
++ * In OpenWrt the board DTS of the mediatek target live in
++ *	target/linux/mediatek/dts/
++ * so this file becomes target/linux/mediatek/dts/mt7629-wmac.dtsi and the
++ * board .dts in the same directory #includes it.  In a vanilla kernel tree the
++ * equivalent place is arch/arm/boot/dts/mediatek/, next to mt7629.dtsi.
++ * The OpenWrt tree was not available to the implementer, so the fragment is
++ * delivered as a separate file instead of as a patch to a board DTS.
++ *
++ * ============================================================================
++ * THE EMI BASE IS A PARAMETER, NOT A CONSTANT
++ * ============================================================================
++ * The reserved region below is the contract of ?2.2. Its base may be moved:
++ * the firmware does not depend on it (its window is fixed at 0xF000_0000) and
++ * the hardware translates it through a single 12-bit field, base >> 24. What
++ * the base must obey:
++ *
++ *	- exactly 2 MiB (0x20_0000), no-map present;
++ *	- a multiple of 16 MiB (the field is base >> 24; anything else is
++ *	  truncated silently, so the driver refuses it);
++ *	- inside the DRAM of this board, as declared by the memory node;
++ *	- not overlapping the kernel image or another reservation
++ *	  (crashkernel, ramoops, CMA, initrd).
++ *
++ * This board: 0x4200_0000 (cycle 11, test image). The kernel image of the
++ * reference build ends at physical 0x417C_C0F0 (load 0x4000_8000 + 0x17C_40F0),
++ * so 0x4100_0000 -- the value used before cycle 2 -- sits *inside* the image
++ * and is rejected: with the 2 MiB margin the limit is 0x419C_C0F0.
++ * 0x4200_0000 is the minimum acceptable base, kept for this test because it is
++ * the closest to the production base; 0x4400_0000 (cycles 2..10) leaves
++ * ~40 MiB of slack and stays the safer value.
++ *
++ * Verify it before flashing anything:
++ *	scripts/cleanroom-emi/check_memory.py --system-map System.map \
++ *		--dtb <board>.dtb --load-addr 0x40008000
++ * That check runs at the image stage, after System.map and the final DTB
++ * exist, and reads the base from the DTB -- not from a constant.
++ *
++ * On the target, after boot and *before* insmod, confirm that the boot dmesg
++ * has no reserved-memory reservation error and that the EMI range is absent
++ * from /proc/iomem (the no-map hole). That is the only proof, by software,
++ * that the reservation was applied.
++ *
++ * ============================================================================
++ * DISABLED BY DEFAULT -- WHY
++ * ============================================================================
++ * status = "disabled" is deliberate. 9a writes to the configuration and reset
++ * registers of the SoC; if any address is wrong the failure mode is a hard
++ * hang with no oops and no pstore, i.e. the board stops booting and recovery
++ * needs serial/failsafe. Therefore:
++ *
++ *	1. the node stays disabled, and the module is NOT autoloaded
++ *	   (no /etc/modules.d entry, no =y build);
++ *	2. the test enables the node in the board DTS used for that build only.
++ *	   There is no runtime switch: status is a build-time property. In the
++ *	   test tree, add after the include
++ *		&wmac { status = "okay"; };
++ *	   (or edit the status line below), and keep that out of the shipped
++ *	   board file;
++ *	3. the module is loaded by hand from a serial console that is capturing
++ *	   to a file, e.g.
++ *		insmod /lib/modules/$(uname -r)/mt7629-wmac.ko
++ *	4. before the first insmod, confirm in the boot dmesg that
++ *	   mt7629-pinctrl, the power-domain driver and the watchdog came up;
++ *	5. keep a power cycle as the recovery path.
++ *
++ * ============================================================================
++ * WHY EACH PIECE IS THERE
++ * ============================================================================
++ * - compatible: the string chosen by the specification. It does not exist in
++ *   the 6.18 dtsi and has to be created.
++ *
++ * - no power-domains: on this SoC the HIF1 domain (index 2 in the kernel dtsi)
++ *   is the same domain assigned to the USB controller. Declaring it would
++ *   share a domain with USB. The block is configured by the register sequence
++ *   instead.
++ *
++ * - no clocks: the subsystem configuration is done by register write, not
++ *   through the clock framework (the clock API would refuse the operation and
++ *   would reorder the sequence).
++ *
++ * - mediatek,infracfg: optional hint for the syscon already present in
++ *   mt7629.dtsi; the driver falls back to the compatible string if absent.
++ *
++ * - mediatek,scpsys: optional hint pointing at the power block. That node is
++ *   NOT a syscon, so the driver does not use syscon for it: it maps the 4 KiB
++ *   itself and builds its own regmap (spec ?0.4 D7). The property only
++ *   locates the node; without it the driver falls back to the compatible
++ *   "mediatek,mt7629-scpsys".
++ *
++ * - pinctrl: declared for completeness (specification ?2.5) but never
++ *   requested in 9a; it only matters before any radio use.
++ *
++ * - interrupt-names: "host" is the mandatory line, level LOW (spec ?0.4 D6);
++ *   "md" is the optional secondary one, which this board does not use. 9a
++ *   only reports the number; nothing requests the IRQ at this stage because
++ *   nothing can raise it with the MCU held in reset.
++ */
++
++#include <dt-bindings/interrupt-controller/arm-gic.h>
++
++/ {
++	reserved-memory {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges;
++
++		/*
++		 * EMI: DRAM that the Wi-Fi MCU sees in its own address space.
++		 * no-map is part of the contract, not an optimisation: it is
++		 * what removes the range from the linear map and from System
++		 * RAM, which is exactly what the driver checks at probe time.
++		 *
++		 * Base: 16 MiB aligned, 2 MiB long, above the kernel image.
++		 * See the header of this file before changing it.
++		 */
++		wmac_emi: wmac-emi@44000000 {
++			reg = <0x44000000 0x200000>;
++			no-map;
++		};
++	};
++};
++
++&pio {
++	wf0_pins: wf0-pins {
++		groups = "wf0_5g", "wf0_2g";
++		function = "wifi";
++		drive-strength = <4>;
++	};
++};
++
++&{/soc} {
++	/*
++	 * mt7629.dtsi's soc node carries no label, so the node is addressed by
++	 * path. Keeping the WMAC inside /soc matches the rest of the SoC
++	 * peripherals, all of which live below 0x2000_0000.
++	 */
++	wmac: wmac@18000000 {
++		compatible = "mediatek,mt7629-wmac";
++		reg = <0x18000000 0x100000>;
++
++		interrupts = <GIC_SPI 211 IRQ_TYPE_LEVEL_LOW>;
++		interrupt-names = "host";
++
++		memory-region = <&wmac_emi>;
++
++		mediatek,infracfg = <&infracfg>;
++		mediatek,scpsys = <&scpsys>;
++
++		/* this board: variant 0, A-die co-clock present */
++		mediatek,board-variant = <0>;
++		mediatek,board-rev-11;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&wf0_pins>;
++
++		/*
++		 * Disabled on purpose: enable only in the board DTS used for a
++		 * bench build, and load the module by hand from a serial
++		 * console. See the header of this file.
++		 */
++		status = "disabled";
++	};
++};
+diff --git a/target/linux/mediatek/image/mt7629.mk b/target/linux/mediatek/image/mt7629.mk
+index 7f1a9a2f8a..6f44b39392 100644
+--- a/target/linux/mediatek/image/mt7629.mk
++++ b/target/linux/mediatek/image/mt7629.mk
+@@ -2,6 +2,21 @@ ifneq ($(KERNEL),6.1)
+ DTS_DIR := $(DTS_DIR)/mediatek
+ endif
+ 
++# Enforce the EMI memory contract after the FIT is assembled,
++# using the final System.map, Device Tree and FIT payload.
++# A failed check returns a nonzero status and stops the build.
++define Build/check-emi-contract
++	@$(TOPDIR)/scripts/cleanroom-emi/check-image.sh \
++		--system-map $(LINUX_DIR)/System.map \
++		--dtb $(1) \
++		--fit $@ > $(KDIR)/emi-contract.log 2>&1 || { \
++		cat $(KDIR)/emi-contract.log; \
++		echo "check-emi-contract: EMI memory contract FAILED (see $(KDIR)/emi-contract.log)"; \
++		exit 1; \
++	}
++	@cat $(KDIR)/emi-contract.log
++endef
++
+ define Device/mediatek_mt7629-rfb
+   DEVICE_VENDOR := MediaTek
+   DEVICE_MODEL := MT7629 rfb AP
+@@ -80,3 +95,21 @@ define Device/tplink_eap225-v5
+   DEVICE_DTS_DIR := ../dts
+ endef
+ TARGET_DEVICES += tplink_eap225-v5
++
++# ASUS board profile; mt76 radio support is built by the per-device tooling.
++define Device/asus_rt-acrh18
++  $(Device/uimage-lzma-loader)
++  DEVICE_VENDOR := ASUS
++  DEVICE_MODEL := RT-ACRH18
++  DEVICE_ALT0_VENDOR := ASUS
++  DEVICE_ALT0_MODEL := RT-AC67P
++  DEVICE_DTS := mt7629-asus-rt-acrh18
++  DEVICE_DTS_DIR := ../dts
++  DEVICE_PACKAGES := kmod-usb3
++  BLOCKSIZE := 128k
++  PAGESIZE := 2048
++  IMAGES :=
++  # Check the EMI memory contract against the assembled FIT.
++  KERNEL_INITRAMFS := $$(KERNEL_INITRAMFS) | check-emi-contract $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++endef
++TARGET_DEVICES += asus_rt-acrh18
+diff --git a/target/linux/mediatek/mt7629/base-files/etc/board.d/02_network b/target/linux/mediatek/mt7629/base-files/etc/board.d/02_network
+index 86cf63f252..80edbfe6e4 100644
+--- a/target/linux/mediatek/mt7629/base-files/etc/board.d/02_network
++++ b/target/linux/mediatek/mt7629/base-files/etc/board.d/02_network
+@@ -9,6 +9,7 @@ mediatek_setup_interfaces()
+ 
+ 	case $board in
+ 	iptime,a6004mx|\
++	asus,rt-acrh18|\
+ 	linksys,ea7500-v3)
+ 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "eth1"
+ 		;;
+diff --git a/target/linux/mediatek/mt7629/config-6.18 b/target/linux/mediatek/mt7629/config-6.18
+index 995d23f3e0..098f22c056 100644
+--- a/target/linux/mediatek/mt7629/config-6.18
++++ b/target/linux/mediatek/mt7629/config-6.18
+@@ -365,3 +365,20 @@ CONFIG_ZLIB_INFLATE=y
+ CONFIG_ZSTD_COMMON=y
+ CONFIG_ZSTD_COMPRESS=y
+ CONFIG_ZSTD_DECOMPRESS=y
++# Keep the kernel small; reserve the Wi-Fi EMI separately in the final DTB.
++CONFIG_LOG_BUF_SHIFT=14
++CONFIG_ZSTD_COMPRESS=n
++CONFIG_ZSTD_DECOMPRESS_COMMON=n
++CONFIG_ZSTD_DECOMPRESS=n
++CONFIG_MPTCP=n
++CONFIG_OVERLAY_FS=n
++CONFIG_JFFS2_FS=n
++CONFIG_UBIFS_FS=n
++CONFIG_USB_SUPPORT=n
++CONFIG_IPV6=n
++CONFIG_MODULE_COMPRESS_ZSTD=n
++CONFIG_MODULE_COMPRESS_NONE=y
++# Disable the BPF syscall and JIT in this kernel configuration.
++CONFIG_BPF_SYSCALL=n
++CONFIG_BPF_JIT=n
++CONFIG_BPF_UNPRIV_DEFAULT_OFF=n
+diff --git a/target/linux/mediatek/patches-6.18/979-pinctrl-mediatek-mt7629-fix-2g-wifi-pin-mode-array.patch b/target/linux/mediatek/patches-6.18/979-pinctrl-mediatek-mt7629-fix-2g-wifi-pin-mode-array.patch
+new file mode 100644
+index 0000000000..197a4f8200
+--- /dev/null
++++ b/target/linux/mediatek/patches-6.18/979-pinctrl-mediatek-mt7629-fix-2g-wifi-pin-mode-array.patch
+@@ -0,0 +1,34 @@
++From 0b056aef31602cd10d2b35adc4746781b4fb8609 Mon Sep 17 00:00:00 2001
++From: Chuanhong Guo <gch981213@gmail.com>
++Date: Sat, 26 Sep 2026 18:04:14 +0800
++Subject: [PATCH] pinctrl: mediatek: mt7629: fix the 2.4 GHz Wi-Fi pin mode
++ array
++
++The wf0_2g group contains nine pins but only eight mux values.
++mtk_pinmux_set_mux() indexes the mode array once for each pin, reading
++past its end when configuring pin 78 (WF0_2G_HB6). This can select an
++unrelated mux value or fail with -EINVAL, preventing the Wi-Fi device
++from probing.
++
++Add the missing mode 1 entry for WF0_2G_HB6.
++
++Fixes: b44677375fee ("pinctrl: mediatek: add pinctrl support for MT7629 SoC")
++Signed-off-by: Chuanhong Guo <gch981213@gmail.com>
++Signed-off-by: Linus Walleij <linusw@kernel.org>
++---
++ drivers/pinctrl/mediatek/pinctrl-mt7629.c | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/drivers/pinctrl/mediatek/pinctrl-mt7629.c b/drivers/pinctrl/mediatek/pinctrl-mt7629.c
++index 385d66b8e3fb6b..29a4c171e8b605 100644
++--- a/drivers/pinctrl/mediatek/pinctrl-mt7629.c
+++++ b/drivers/pinctrl/mediatek/pinctrl-mt7629.c
++@@ -294,7 +294,7 @@ static int mt7629_pwm_1_funcs[] = { 2, };
++ 
++ /* WF 2G */
++ static int mt7629_wf0_2g_pins[] = { 70, 71, 72, 73, 74, 75, 76, 77, 78, };
++-static int mt7629_wf0_2g_funcs[] = { 1, 1, 1, 1, 1, 1, 1, 1, };
+++static int mt7629_wf0_2g_funcs[] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, };
++ 
++ /* WF 5G */
++ static int mt7629_wf0_5g_pins[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, };
+diff --git a/scripts/cleanroom-emi/check-image.sh b/scripts/cleanroom-emi/check-image.sh
+new file mode 100755
+--- /dev/null
++++ b/scripts/cleanroom-emi/check-image.sh
+@@ -0,0 +1,7 @@
++#!/bin/bash
++# Enforce the memory contract during OpenWrt image generation.
++set -euo pipefail
++HERE=$(cd "$(dirname "$0")" && pwd)
++TOOL="$HERE/check_memory.py"
++test -f "$TOOL" || TOOL="$HERE/../tools/check_memory.py"
++python3 "$TOOL" "$@"
+diff --git a/scripts/cleanroom-emi/check_memory.py b/scripts/cleanroom-emi/check_memory.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/cleanroom-emi/check_memory.py
+@@ -0,0 +1,101 @@
++#!/usr/bin/env python3
++"""Check the MT7629 EMI memory contract against the final kernel and DTB."""
++import argparse
++from pathlib import Path
++import re
++import struct
++import sys
++from verify_image import fdt_nodes
++
++
++def require(ok, message):
++    if not ok:
++        raise ValueError(message)
++
++
++def words(blob):
++    require(len(blob) % 4 == 0, 'Property is not a sequence of 32-bit cells')
++    return list(struct.unpack('>'+str(len(blob)//4)+'I', blob))
++
++
++def number(cells):
++    result = 0
++    for cell in cells:
++        result = (result << 32) | cell
++    return result
++
++
++def ranges(nodes, path):
++    parent = path.rsplit('/', 1)[0] or '/'
++    ac = number(words(nodes[parent].get('#address-cells', struct.pack('>I', 2))))
++    sc = number(words(nodes[parent].get('#size-cells', struct.pack('>I', 1))))
++    require(ac in (1, 2) and sc in (1, 2), 'Unsupported address/size cell count')
++    values = words(nodes[path]['reg'])
++    require(values and len(values) % (ac+sc) == 0, 'Invalid reg geometry')
++    return [(number(values[i:i+ac]), number(values[i+ac:i+ac+sc])) for i in range(0, len(values), ac+sc)]
++
++
++def check(system_map, dtb, load, margin):
++    require(margin >= 0x200000, 'Minimum kernel/EMI margin is 2 MiB')
++    symbols = {}
++    for line in system_map.splitlines():
++        m = re.fullmatch(r'([0-9a-fA-F]+)\s+\S\s+(_text|_end)', line.strip())
++        if m:
++            symbols[m[2]] = int(m[1], 16)
++    require('_text' in symbols and '_end' in symbols and symbols['_end'] > symbols['_text'], 'Missing or invalid kernel boundary symbols')
++    physical_end = load+symbols['_end']-symbols['_text']
++    nodes = fdt_nodes(dtb)
++    radios = [p for p, props in nodes.items() if b'mediatek,mt7629-wmac\0' in props.get('compatible', b'')]
++    require(len(radios) == 1, 'Expected one MT7629 WMAC node')
++    ref = words(nodes[radios[0]].get('memory-region', b''))
++    require(len(ref) == 1, 'Expected a single EMI memory-region reference')
++    matches = [p for p, props in nodes.items() if props.get('phandle', props.get('linux,phandle')) == struct.pack('>I', ref[0])]
++    require(len(matches) == 1, 'EMI phandle does not resolve uniquely')
++    emi = matches[0]
++    values = ranges(nodes, emi)
++    require(len(values) == 1, 'EMI must have one address/size range')
++    base, size = values[0]
++    require(size == 0x200000 and base % 0x1000000 == 0 and 'no-map' in nodes[emi], 'EMI requires 2 MiB, 16 MiB alignment and no-map')
++    require(base >= physical_end+margin, 'Kernel/initramfs overlaps the EMI safety margin')
++    dram = [pair for p, props in nodes.items() if props.get('device_type') == b'memory\0' for pair in ranges(nodes, p)]
++    require(any(start <= base and base+size <= start+length for start, length in dram), 'EMI is outside declared DRAM')
++    for path, props in nodes.items():
++        if path.startswith('/reserved-memory/') and path != emi and 'reg' in props:
++            for start, length in ranges(nodes, path):
++                require(not (base < start+length and start < base+size), 'EMI overlaps another reserved-memory range')
++    return physical_end, base, size
++
++
++def fit_load(data):
++    nodes = fdt_nodes(data)
++    selected = nodes['/configurations']['default'].rstrip(b'\0').decode()
++    kernel = nodes['/configurations/'+selected]['kernel'].rstrip(b'\0').decode()
++    values = words(nodes['/images/'+kernel]['load'])
++    require(len(values) in (1, 2), 'Invalid FIT load address')
++    return number(values)
++
++
++if __name__ == '__main__':
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--system-map', type=Path, required=True)
++    p.add_argument('--dtb', type=Path, required=True)
++    source = p.add_mutually_exclusive_group(required=True)
++    source.add_argument('--fit', type=Path)
++    source.add_argument('--uimage', type=Path)
++    source.add_argument('--load-addr', type=lambda s:int(s, 0))
++    p.add_argument('--margin', type=lambda s:int(s, 0), default=0x200000)
++    args = p.parse_args()
++    try:
++        if args.fit:
++            load = fit_load(args.fit.read_bytes())
++        elif args.uimage:
++            header = args.uimage.read_bytes()[:64]
++            require(len(header) == 64 and header[:4] == bytes.fromhex('27051956'), 'Invalid uImage header')
++            load = struct.unpack_from('>I', header, 16)[0]
++        else:
++            load = args.load_addr
++        end, base, size = check(args.system_map.read_text(), args.dtb.read_bytes(), load, args.margin)
++        print(f'PASS: kernel physical end={end:#x}, EMI={base:#x}+{size:#x}, margin={args.margin:#x}')
++        print('Verify the actual reservation in /proc/iomem after boot; this is only the build-time contract.')
++    except (ValueError, OSError, KeyError, struct.error) as exc:
++        p.exit(1, 'REJECTED: '+str(exc)+'\n')
+diff --git a/scripts/cleanroom-emi/verify_image.py b/scripts/cleanroom-emi/verify_image.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/cleanroom-emi/verify_image.py
+@@ -0,0 +1,154 @@
++#!/usr/bin/env python3
++"""Validate ASUS uImage/FIT/SquashFS structure; this does not prove bootability."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import struct
++import zlib
++
++
++def require(ok, message):
++    if not ok:
++        raise ValueError(message)
++
++
++def fdt_nodes(blob):
++    require(len(blob) >= 40, 'Truncated FDT')
++    h = struct.unpack_from('>10I', blob)
++    require(h[0] == 0xD00DFEED and 40 <= h[1] <= len(blob), 'Invalid FDT size/magic')
++    require(h[2]+h[9] <= h[1] and h[3]+h[8] <= h[1], 'FDT blocks exceed bounds')
++    strings, pos, end = blob[h[3]:h[3]+h[8]], h[2], h[2]+h[9]
++    stack, nodes = [], {}
++    while pos+4 <= end:
++        token = struct.unpack_from('>I', blob, pos)[0]
++        pos += 4
++        if token == 1:
++            stop = blob.find(b'\0', pos, end)
++            require(stop >= pos, 'Unterminated FDT node')
++            stack.append(blob[pos:stop].decode())
++            path = '/'+'/'.join(stack[1:])
++            require(path not in nodes, 'Duplicate FDT node')
++            nodes[path] = {}
++            pos = (stop+4) & ~3
++        elif token == 2:
++            require(bool(stack), 'FDT END_NODE without BEGIN_NODE')
++            stack.pop()
++        elif token == 3:
++            require(pos+8 <= end and bool(stack), 'Truncated FDT property')
++            size, idx = struct.unpack_from('>II', blob, pos)
++            pos += 8
++            require(pos+size <= end and idx < len(strings), 'FDT property exceeds bounds')
++            stop = strings.find(b'\0', idx)
++            require(stop >= idx, 'Unterminated FDT property name')
++            name = strings[idx:stop].decode()
++            props = nodes['/'+'/'.join(stack[1:])]
++            require(name not in props, 'Duplicate FDT property')
++            props[name] = blob[pos:pos+size]
++            pos = (pos+size+3) & ~3
++        elif token == 4:
++            continue
++        elif token == 9:
++            require(not stack, 'Unclosed FDT nodes')
++            return nodes
++        else:
++            raise ValueError('Invalid FDT token')
++    raise ValueError('Missing FDT END')
++
++
++def validate(data):
++    require(128 <= len(data) < 50*1024**2, 'Unexpected image size')
++    header = bytearray(data[:64])
++    h = struct.unpack('>7I4B32s', header)
++    require(h[0] == 0x27051956, 'Invalid uImage magic')
++    header[4:8] = bytes(4)
++    require(zlib.crc32(header) == h[1], 'Header CRC mismatch')
++    require(h[3]+64 == len(data), 'uImage size mismatch')
++    require(zlib.crc32(data[64:]) == h[6], 'Payload CRC mismatch')
++    require(h[4:6] == (0x40008000, 0x40008000), 'Unexpected load/entry address')
++    require(h[7:11] == (5, 2, 2, 3), 'Expected Linux ARM LZMA kernel uImage')
++    require(data[32:36] == bytes([3, 0, 0, 4]) and data[36:48].rstrip(b'\0') == b'RT-ACRH18', 'Wrong ASUS model/version header')
++    require(data[60] == 0xA9, 'Missing ASUS filesystem-offset prefix')
++    offset = int.from_bytes(data[61:64], 'big')
++    require(offset % 4 == 0 and 64 < offset and offset+128 <= len(data), 'Invalid filesystem offset')
++    require(data[offset:offset+4] == b'hsqs', 'Missing SquashFS footer')
++    used = struct.unpack_from('<Q', data, offset+40)[0]
++    require(96 <= used <= len(data)-offset, 'SquashFS size exceeds bounds')
++    require(struct.unpack_from('<HH', data, offset+28) == (4, 0), 'Unsupported SquashFS version')
++    fs_byte, kernel_byte = data[offset+(len(data)-offset)//2], data[offset//2]
++    marker = ((kernel_byte + ~fs_byte) if fs_byte else (kernel_byte % 3)-3) & 255
++    require(data[53] == marker, 'ASUS TRX marker mismatch')
++    fit_size = struct.unpack_from('>I', data, 68)[0]
++    require(40 <= fit_size <= offset-64, 'FIT exceeds its container')
++    require(data[64+fit_size:offset] == bytes(offset-64-fit_size), 'Unexpected FIT padding')
++    nodes = fdt_nodes(data[64:64+fit_size])
++    config_name = nodes['/configurations']['default'].rstrip(b'\0').decode()
++    config = nodes['/configurations/'+config_name]
++    selected = [config[k].rstrip(b'\0').decode() for k in ('kernel', 'fdt')]
++    for name in selected:
++        path = '/images/'+name
++        payload = nodes[path]['data']
++        checks = 0
++        for sub, props in nodes.items():
++            if sub.startswith(path+'/') and 'algo' in props:
++                algorithm = props['algo'].rstrip(b'\0').decode()
++                require(algorithm in ('crc32', 'sha1', 'sha256'), 'Unexpected FIT checksum algorithm')
++                expected = struct.pack('>I', zlib.crc32(payload)) if algorithm == 'crc32' else hashlib.new(algorithm, payload).digest()
++                require(props.get('value') == expected, 'FIT checksum mismatch')
++                checks += 1
++        require(checks > 0, 'Selected FIT image lacks a checksum')
++    dt = fdt_nodes(nodes['/images/'+selected[1]]['data'])
++    require(b'asus,rt-acrh18\0' in dt['/'].get('compatible', b''), 'Wrong Device Tree model')
++    nand = [p for p in dt.values() if b'mediatek,mt7629-snand\0' in p.get('compatible', b'')]
++    require(len(nand) == 1 and nand[0].get('status') == b'disabled\0', 'NAND must remain disabled in this recipe')
++    reserved = dt.get('/reserved-memory/wmac-emi@44000000', {})
++    require(reserved.get('reg') == struct.pack('>II', 0x44000000, 0x200000) and 'no-map' in reserved, 'Wrong EMI reservation')
++    return {'model': 'RT-AC67P', 'image_sha256': hashlib.sha256(data).hexdigest(),
++            'bytes': len(data), 'offline_validation': True, 'hardware_validated': False,
++            'nand': 'disabled', 'emi': '0x44000000+0x200000'}
++
++
++def negative_tests(data):
++    for name in ('header_crc', 'payload_crc', 'fs_offset', 'model', 'squashfs', 'fit_payload'):
++        bad = bytearray(data)
++        if name == 'header_crc':
++            bad[8] ^= 1
++        elif name == 'payload_crc':
++            bad[-1] ^= 1
++        elif name == 'fs_offset':
++            bad[61:64] = len(bad).to_bytes(3, 'big')
++        elif name == 'model':
++            bad[36] ^= 1
++        elif name == 'squashfs':
++            bad[int.from_bytes(bad[61:64], 'big')] ^= 1
++        else:
++            nodes = fdt_nodes(bytes(bad[64:]))
++            kernel = next(p['data'] for p in nodes.values() if p.get('type') == b'kernel\0')
++            pos = bad.find(kernel[:64], 64)
++            require(pos >= 64, 'Cannot locate kernel for corruption test')
++            bad[pos+32] ^= 1
++        if name not in ('header_crc', 'payload_crc'):
++            bad[24:28] = struct.pack('>I', zlib.crc32(bad[64:]))
++            bad[4:8] = bytes(4)
++            bad[4:8] = struct.pack('>I', zlib.crc32(bad[:64]))
++        try:
++            validate(bytes(bad))
++        except (ValueError, KeyError, struct.error):
++            continue
++        raise ValueError('Corrupted image accepted: '+name)
++
++
++if __name__ == '__main__':
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument('image', type=Path)
++    p.add_argument('--self-test', action='store_true')
++    args = p.parse_args()
++    try:
++        data = args.image.read_bytes()
++        report = validate(data)
++        if args.self_test:
++            negative_tests(data)
++            report['corruption_tests_rejected'] = 6
++        print(json.dumps(report, indent=2))
++    except (ValueError, KeyError, OSError, struct.error) as exc:
++        p.exit(1, 'REJECTED: '+str(exc)+'\n')

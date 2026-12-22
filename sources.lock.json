@@ -1,0 +1,17 @@
+{
+  "openwrt": {
+    "url": "https://github.com/openwrt/openwrt.git",
+    "revision": "9ac6d39abdbf174d6a73dc4fac5e3dafb14245d4",
+    "patch": "patches/openwrt-platform.patch"
+  },
+  "mt76": {
+    "url": "https://github.com/openwrt/mt76.git",
+    "revision": "0936617dc529ff9da0385221d3fa6de732231177",
+    "patch": "patches/mt76.patch"
+  },
+  "reference": {
+    "kernel": "6.18.60",
+    "mac80211_backports": "7.2",
+    "public_image_validated": false
+  }
+}

@@ -1,0 +1,27 @@
+name: Source checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publication gate
+        run: python3 scripts/check-public.py
+      - name: Shell syntax
+        run: |
+          bash -n scripts/apply-sources.sh
+          bash -n scripts/build-mt76.sh
+          bash -n scripts/build-base.sh
+          bash -n scripts/check-image.sh
+          sh -n runtime/mt7629-wifi-prepare.sh
+          sh -n runtime/mt7629-hostapd24.sh
+          sh -n runtime/mt7629-wifi.init
+      - name: Tooling unit tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dropbear-bin
+          python3 -m unittest discover -s tests -v
+      - name: Apply pinned source patches
+        run: bash scripts/apply-sources.sh work
